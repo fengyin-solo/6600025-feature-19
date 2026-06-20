@@ -31,32 +31,43 @@ const chartRef = ref<InstanceType<typeof VChart> | null>(null);
 const chartOption = computed(() => {
   const historyData = store.loadHistory.map(p => [p.time, p.load]);
 
-  const markAreas = store.loadSpikes.map(spike => ({
-    name: spike.id,
-    itemStyle: {
-      color: spike.severity === 'critical'
-        ? 'rgba(239, 68, 68, 0.25)'
-        : 'rgba(234, 179, 8, 0.25)',
-      borderColor: spike.severity === 'critical'
-        ? 'rgba(239, 68, 68, 0.6)'
-        : 'rgba(234, 179, 8, 0.6)',
-      borderWidth: 1,
-      borderType: 'dashed' as const
-    },
-    label: {
-      show: true,
-      position: 'top' as const,
-      formatter: spike.severity === 'critical' ? '严重' : '警告',
-      color: spike.severity === 'critical' ? '#ef4444' : '#eab308',
-      fontSize: 10,
-      fontWeight: 'bold' as const
-    },
-    xAxis: spike.startTime,
-    xAxis2: spike.endTime
-  }));
+  const markAreas = store.loadSpikes.map(spike => {
+    const isSelected = store.selectedSpikeId === spike.id;
+    return [
+      {
+        name: spike.id,
+        xAxis: spike.startTime,
+        itemStyle: {
+          color: isSelected
+            ? (spike.severity === 'critical' ? 'rgba(239, 68, 68, 0.5)' : 'rgba(234, 179, 8, 0.5)')
+            : (spike.severity === 'critical'
+                ? 'rgba(239, 68, 68, 0.2)'
+                : 'rgba(234, 179, 8, 0.2)'),
+          borderColor: isSelected
+            ? (spike.severity === 'critical' ? '#ef4444' : '#eab308')
+            : (spike.severity === 'critical'
+                ? 'rgba(239, 68, 68, 0.5)'
+                : 'rgba(234, 179, 8, 0.5)'),
+          borderWidth: isSelected ? 2 : 1,
+          borderType: isSelected ? 'solid' : 'dashed'
+        },
+        label: {
+          show: true,
+          position: 'top',
+          formatter: spike.severity === 'critical' ? '严重' : '警告',
+          color: spike.severity === 'critical' ? '#ef4444' : '#eab308',
+          fontSize: isSelected ? 11 : 10,
+          fontWeight: 'bold'
+        }
+      },
+      {
+        xAxis: spike.endTime
+      }
+    ];
+  });
 
   const warningLine = {
-    yAxis: 60,
+    yAxis: 55,
     lineStyle: {
       color: '#eab308',
       type: 'dashed' as const,
@@ -65,14 +76,14 @@ const chartOption = computed(() => {
     label: {
       show: true,
       position: 'end' as const,
-      formatter: '警告阈值 (60%)',
+      formatter: '警告阈值 (55%)',
       color: '#eab308',
       fontSize: 9
     }
   };
 
   const criticalLine = {
-    yAxis: 80,
+    yAxis: 75,
     lineStyle: {
       color: '#ef4444',
       type: 'dashed' as const,
@@ -81,7 +92,7 @@ const chartOption = computed(() => {
     label: {
       show: true,
       position: 'end' as const,
-      formatter: '严重阈值 (80%)',
+      formatter: '严重阈值 (75%)',
       color: '#ef4444',
       fontSize: 9
     }
@@ -216,6 +227,19 @@ function handleSpikeClick(spike: LoadSpike) {
     store.selectSpike(spike.id);
   }
 }
+
+function handleChartClick(params: any) {
+  if (params?.componentType === 'markArea') {
+    const spikeId = params?.name || params?.data?.name;
+    if (spikeId) {
+      if (store.selectedSpikeId === spikeId) {
+        store.clearSpikeSelection();
+      } else {
+        store.selectSpike(spikeId);
+      }
+    }
+  }
+}
 </script>
 
 <template>
@@ -238,8 +262,9 @@ function handleSpikeClick(spike: LoadSpike) {
           ref="chartRef"
           :option="chartOption"
           autoresize
-          class="w-full h-full"
+          class="w-full h-full cursor-pointer"
           style="min-height: 120px;"
+          @click="handleChartClick"
         />
       </div>
 

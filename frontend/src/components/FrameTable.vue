@@ -19,6 +19,10 @@ function formatTimestamp(ts: number): string {
   return d.toLocaleTimeString('zh-CN', { hour12: false }) + '.' + d.getMilliseconds().toString().padStart(3, '0');
 }
 
+function formatTime(ts: number): string {
+  return formatTimestamp(ts);
+}
+
 function formatHexId(id: number): string {
   return '0x' + id.toString(16).toUpperCase().padStart(3, '0');
 }

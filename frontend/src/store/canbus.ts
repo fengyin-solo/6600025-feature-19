@@ -30,15 +30,18 @@ export const useCanBusStore = defineStore('canbus', () => {
 
   const LOAD_HISTORY_WINDOW = 60000;
   const LOAD_SAMPLE_INTERVAL = 500;
-  const SPIKE_THRESHOLD_WARNING = 60;
-  const SPIKE_THRESHOLD_CRITICAL = 80;
-  const SPIKE_MIN_DURATION = 1000;
+  const SPIKE_THRESHOLD_WARNING = 55;
+  const SPIKE_THRESHOLD_CRITICAL = 75;
+  const SPIKE_MIN_DURATION = 500;
   const MIN_LOAD_BASELINE = 20;
 
   let lastSampleTime = 0;
   let sampleFrameCount = 0;
   let spikeIdCounter = 0;
   let currentSpike: LoadSpike | null = null;
+  let loadSpikeMode: 'none' | 'building' | 'warning' | 'critical' = 'none';
+  let loadSpikeRemaining = 0;
+  let currentSpikeBaseLoad = 30;
 
   const filteredFrames = computed(() => {
     let result = frames.value;
@@ -89,8 +92,8 @@ export const useCanBusStore = defineStore('canbus', () => {
 
   function addFrame(frame: CanFrame) {
     frames.value.push(frame);
-    if (frames.value.length > 500) {
-      frames.value = frames.value.slice(-500);
+    if (frames.value.length > 2000) {
+      frames.value = frames.value.slice(-2000);
     }
 
     busStats.value.totalFrames++;
@@ -139,14 +142,40 @@ export const useCanBusStore = defineStore('canbus', () => {
   }
 
   function generateRealisticLoad(): number {
-    const baseLoad = 15 + Math.random() * 25;
-    const spikeChance = Math.random();
-    if (spikeChance < 0.08) {
-      return 70 + Math.random() * 25;
-    } else if (spikeChance < 0.15) {
-      return 55 + Math.random() * 15;
+    if (loadSpikeMode === 'none') {
+      const spikeChance = Math.random();
+      if (spikeChance < 0.15) {
+        loadSpikeMode = 'building';
+        loadSpikeRemaining = 3 + Math.floor(Math.random() * 4);
+        currentSpikeBaseLoad = 25 + Math.random() * 15;
+        return currentSpikeBaseLoad;
+      }
+      return 15 + Math.random() * 25;
+    } else if (loadSpikeMode === 'building') {
+      loadSpikeRemaining--;
+      currentSpikeBaseLoad += 10 + Math.random() * 8;
+      if (loadSpikeRemaining <= 0) {
+        const severityRoll = Math.random();
+        if (severityRoll < 0.6) {
+          loadSpikeMode = 'critical';
+          loadSpikeRemaining = 3 + Math.floor(Math.random() * 5);
+        } else {
+          loadSpikeMode = 'warning';
+          loadSpikeRemaining = 2 + Math.floor(Math.random() * 4);
+        }
+      }
+      return Math.min(currentSpikeBaseLoad, 95);
+    } else if (loadSpikeMode === 'warning' || loadSpikeMode === 'critical') {
+      loadSpikeRemaining--;
+      const baseValue = loadSpikeMode === 'critical'
+        ? 78 + Math.random() * 17
+        : 58 + Math.random() * 17;
+      if (loadSpikeRemaining <= 0) {
+        loadSpikeMode = 'none';
+      }
+      return baseValue;
     }
-    return baseLoad;
+    return 25 + Math.random() * 20;
   }
 
   function detectLoadSpike(point: LoadHistoryPoint) {
@@ -167,26 +196,38 @@ export const useCanBusStore = defineStore('canbus', () => {
       };
     } else if (severity && currentSpike) {
       currentSpike.endTime = point.time;
-      currentSpike.peakLoad = Math.max(currentSpike.peakLoad, point.load);
+      if (point.load > currentSpike.peakLoad) {
+        currentSpike.peakLoad = point.load;
+      }
       currentSpike.frameCount += point.frameCount;
-      const duration = currentSpike.endTime - currentSpike.startTime;
-      const pointCount = Math.floor(duration / LOAD_SAMPLE_INTERVAL) + 1;
-      currentSpike.avgLoad = loadHistory.value
-        .filter(p => p.time >= currentSpike!.startTime && p.time <= currentSpike!.endTime)
-        .reduce((acc, p) => acc + p.load, 0) / pointCount;
+      let sumLoad = 0;
+      let count = 0;
+      for (const p of loadHistory.value) {
+        if (p.time >= currentSpike.startTime && p.time <= currentSpike.endTime) {
+          sumLoad += p.load;
+          count++;
+        }
+      }
+      if (count > 0) {
+        currentSpike.avgLoad = sumLoad / count;
+      }
       if (severity === 'critical' && currentSpike.severity === 'warning') {
         currentSpike.severity = 'critical';
       }
     } else if (!severity && currentSpike) {
       const duration = currentSpike.endTime - currentSpike.startTime;
       if (duration >= SPIKE_MIN_DURATION) {
-        const spikeFrames = frames.value.filter(f =>
-          f.timestamp >= currentSpike!.startTime && f.timestamp <= currentSpike!.endTime
-        );
+        const spikeFrames: CanFrame[] = [];
+        for (const f of frames.value) {
+          if (f.timestamp >= currentSpike.startTime && f.timestamp <= currentSpike.endTime) {
+            spikeFrames.push(f);
+          }
+        }
         const frameIdCounts = new Map<string, number>();
         for (const f of spikeFrames) {
           const key = f.arbitrationId.toString(16);
-          frameIdCounts.set(key, (frameIdCounts.get(key) || 0) + 1);
+          const current = frameIdCounts.get(key) || 0;
+          frameIdCounts.set(key, current + 1);
         }
         const topIds = Array.from(frameIdCounts.entries())
           .sort((a, b) => b[1] - a[1])
@@ -209,8 +250,8 @@ export const useCanBusStore = defineStore('canbus', () => {
       const spike = loadSpikes.value.find(s => s.id === spikeId);
       if (spike) {
         spikeTimeFilter.value = {
-          start: spike.startTime,
-          end: spike.endTime
+          start: spike.startTime - 100,
+          end: spike.endTime + 100
         };
       }
     } else {
@@ -243,6 +284,9 @@ export const useCanBusStore = defineStore('canbus', () => {
     sampleFrameCount = 0;
     frameIdCounter = 0;
     spikeIdCounter = 0;
+    loadSpikeMode = 'none';
+    loadSpikeRemaining = 0;
+    currentSpikeBaseLoad = 30;
   }
 
   function loadMockDbc() {
