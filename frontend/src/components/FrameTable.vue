@@ -79,6 +79,35 @@ function getSignalUnit(name: string): string {
         <span class="text-gray-400">总线负载:</span>
         <span class="text-yellow-400 font-mono font-bold">{{ store.busLoadPercent }}%</span>
       </div>
+      <div class="ml-auto flex items-center gap-2">
+        <span class="text-gray-500 text-xs">显示:</span>
+        <span class="text-cyan-400 font-mono text-xs font-bold">{{ store.filteredFrames.length }}</span>
+        <span class="text-gray-500 text-xs">帧</span>
+      </div>
+    </div>
+
+    <!-- Spike Filter Banner -->
+    <div
+      v-if="store.spikeTimeFilter"
+      class="px-4 py-2 bg-cyan-900/30 border-b border-cyan-500/30 flex items-center justify-between"
+    >
+      <div class="flex items-center gap-2 text-sm">
+        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="text-cyan-300">
+          正在显示突增时段帧:
+          <span class="font-mono text-cyan-400">{{ formatTime(store.spikeTimeFilter.start) }}</span>
+          <span class="text-cyan-500 mx-1">→</span>
+          <span class="font-mono text-cyan-400">{{ formatTime(store.spikeTimeFilter.end) }}</span>
+        </span>
+      </div>
+      <button
+        @click="store.clearSpikeSelection()"
+        class="px-2 py-1 bg-cyan-600 hover:bg-cyan-500 text-white text-xs rounded transition-colors"
+      >
+        清除筛选
+      </button>
     </div>
 
     <!-- Search Input -->

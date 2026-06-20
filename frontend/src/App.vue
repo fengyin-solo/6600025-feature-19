@@ -2,6 +2,7 @@
 import { useCanBusStore } from './store/canbus';
 import FrameTable from './components/FrameTable.vue';
 import SignalChart from './components/SignalChart.vue';
+import BusLoadChart from './components/BusLoadChart.vue';
 
 const store = useCanBusStore();
 
@@ -68,14 +69,21 @@ function handleExport() {
 
     <!-- Main Area -->
     <main class="flex-1 flex overflow-hidden">
-      <!-- Left Panel: Frame Table (60%) -->
-      <div class="w-3/5 border-r border-gray-700 flex flex-col overflow-hidden">
+      <!-- Left Panel: Frame Table (55%) -->
+      <div class="w-[55%] border-r border-gray-700 flex flex-col overflow-hidden">
         <FrameTable />
       </div>
 
-      <!-- Right Panel: Signal Chart (40%) -->
-      <div class="w-2/5 flex flex-col overflow-hidden">
-        <SignalChart />
+      <!-- Right Panel: Charts (45%) -->
+      <div class="w-[45%] flex flex-col overflow-hidden">
+        <!-- Top: Bus Load Chart with Spike Detection -->
+        <div class="h-[55%] border-b border-gray-700 overflow-hidden">
+          <BusLoadChart />
+        </div>
+        <!-- Bottom: Signal Chart -->
+        <div class="flex-1 overflow-hidden">
+          <SignalChart />
+        </div>
       </div>
     </main>
 

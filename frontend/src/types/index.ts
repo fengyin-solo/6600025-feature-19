@@ -36,3 +36,20 @@ export interface BusStats {
   busLoad: number;
   lastUpdate: number;
 }
+
+export interface LoadHistoryPoint {
+  time: number;
+  load: number;
+  frameCount: number;
+}
+
+export interface LoadSpike {
+  id: string;
+  startTime: number;
+  endTime: number;
+  peakLoad: number;
+  avgLoad: number;
+  frameCount: number;
+  severity: 'warning' | 'critical';
+  topFrameIds: string[];
+}
